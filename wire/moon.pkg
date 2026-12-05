@@ -1,0 +1,10 @@
+options(
+  "allow-experimental-packages": true,
+)
+
+import {
+  "moonbitlang/core/buffer",
+  "moonbitlang/core/compress/zlib",
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/encoding/utf8",
+}
