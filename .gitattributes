@@ -1,2 +1,2 @@
 * text=auto eol=lf
-*.vtu -text
+*.vtu binary
