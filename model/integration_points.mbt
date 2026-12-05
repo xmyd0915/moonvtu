@@ -13,22 +13,27 @@ priv struct IntegrationPointMetadata {
 }
 
 ///|
-/// OpenGeoSys IntegrationGaussLegendreRegular uses order^dimension points,
-/// with implemented orders 1 through 4 for lines, quadrilaterals and hexahedra.
-/// The cumulative tuple ends also handle meshes mixing these cell types.
+/// OpenGeoSys uses tensor-product quadrature on regular cells and distinct
+/// triangle rules. The cumulative tuple ends follow the source cell order.
 fn integration_point_ends(
   types : Array[Int32],
   order : Int32,
 ) -> Array[Int32] raise {
-  guard order >= 1 && order <= 4 else {
-    fail(
-      "Unsupported OpenGeoSys integration order \{order}; supported orders are 1 through 4",
-    )
+  let triangle_points = match order {
+    1 => 1
+    2 => 3
+    3 => 4
+    4 => 7
+    _ =>
+      fail(
+        "Unsupported OpenGeoSys integration order \{order}; supported orders are 1 through 4",
+      )
   }
   let mut end = 0
   types.map(kind => {
     let count = match kind {
       3 => order
+      5 => triangle_points
       9 => order * order
       12 => order * order * order
       _ =>

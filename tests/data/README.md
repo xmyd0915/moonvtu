@@ -6,6 +6,7 @@ These files retain their upstream bytes. The command-line examples and interoper
 | --- | --- | --- |
 | `ogs-cylinder.vtu` | OGSTools `ogstools/examples/meshseries/mechanics_3D_cylinder.vtu` | Compressed mechanical result with hexahedra, wedges, two material IDs, displacement and stress |
 | `ogs-layered.vtu` | OGSTools `ogstools/examples/meshseries/2D_ts_10_t_1e+09.vtu` | Compressed 14-material simulation with point, cell and integration-point values |
+| `ogs-mechanics-2d.vtu` | OGSTools `ogstools/examples/meshseries/mechanics_2D.vtu` | Two-material triangular mesh with stress, total strain and mechanical strain at integration points |
 | `meshio-raw-zlib.vtu` | meshio `tests/meshes/vtu/02_raw_compressed.vtu` | Raw appended zlib frame, 64-bit header and indices, three-component point vector |
 | `quad_material_attribute.vtu` | MFEM file of the same name | Two candidate material arrays with intentionally different numbers |
 | `quad_attribute.vtu` | MFEM file of the same name | Material labels under the fallback name `attribute` |
@@ -21,6 +22,7 @@ The MFEM fixtures come from [MFEM commit 7a1ec388](https://github.com/mfem/mfem/
 | --- | --- |
 | ogs-cylinder.vtu | `217f4e3282310ad499d3eede682b599c2d946297177dbfb1884915a3e01ac46a` |
 | ogs-layered.vtu | `3aeb81173ea6ced7757c287fd518278e37b4e4b9090e2b2715b44e383e458800` |
+| ogs-mechanics-2d.vtu | `3a78e934403fd3b677ae658f6ac40dff649507c7e5b11b9947ed5f3be613d786` |
 | meshio-raw-zlib.vtu | `2b6b8e8fabfdf3644ac05e76bd2073efa3e50ef411b8c8d3fb2f7fa7118e9725` |
 | quad_material_attribute.vtu | `9d9954045b563428b0d4502635deeeb8887380a589fde3d61d1c260ad3c61aa1` |
 | quad_attribute.vtu | `6cde7ceb62ed2b9372b0bc37f3705887ecbf3389830772931da06a8ac985f24e` |

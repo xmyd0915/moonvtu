@@ -81,3 +81,32 @@ test "OpenGeoSys extraction refuses inconsistent metadata and unsupported cell l
     @test.assert_raise(() => invalid.extract_cells([]))
   }
 }
+
+///|
+test "triangular quadrature follows the selected cells in a mixed triangle and quad mesh" {
+  let g = mixed_grid()
+  for spec in [(1, 1, 1), (2, 3, 4), (3, 4, 9), (4, 7, 16)] {
+    let (order, tri, quad) = spec
+    let metadata : @model.DataArray = {
+      ..ip_grid().field_data[1],
+      data: @utf8.encode(
+        "{\"integration_point_arrays\":[{\"name\":\"stress\",\"number_of_components\":1,\"integration_order\":\{order}}]}",
+      ),
+    }
+    let values = Bytes::makei(tri + quad + tri, i => i.to_byte())
+    let source = {
+      ..g,
+      types: [5, 9, 5],
+      offsets: [3, 7, 10],
+      connectivity: [0, 1, 2, 1, 2, 3, 4, 2, 4, 5],
+      field_data: [
+        { ..g.field_data[0], name: "stress", dtype: "UInt8", data: values, },
+        metadata,
+      ],
+    }
+    let selected = source.extract_cells([2, 0, 2])
+    let first = values[:tri].to_owned()
+    let last = values[tri + quad:].to_owned()
+    assert_eq(selected.field_data[0].data, last + first + last)
+  }
+}

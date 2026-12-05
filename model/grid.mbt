@@ -128,7 +128,7 @@ fn DataArray::take_tuples(
 /// Select cells in the requested order. Point IDs follow first use in the result.
 /// Global FieldData survives unchanged. OpenGeoSys integration-point fields
 /// declared in IntegrationPointMetaData follow the cells. Orders 1–4 on
-/// linear lines, quadrilaterals and hexahedra are supported, including mixtures.
+/// lines, triangles, quadrilaterals and hexahedra are supported, including mixtures.
 pub fn Grid::extract_cells(self : Grid, indices : Array[Int32]) -> Grid raise {
   self.validate()
   self.select_validated(indices)

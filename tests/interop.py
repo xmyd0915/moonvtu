@@ -115,17 +115,22 @@ def expected_global_fields(grid, indices):
     fields = dict(grid.field_data)
     if indices is None or "IntegrationPointMetaData" not in fields:
         return fields
-    # Independent oracle for the two-dimensional OGS sample. Its four-point
-    # quadrature rule stores four consecutive tuples for each source quad.
+    # Both public OGS result files have one shape and second-order quadrature.
+    # The layouts below are fixed properties of those reference datasets.
     definitions = json.loads(fields["IntegrationPointMetaData"].tobytes())["integration_point_arrays"]
-    check(set(grid.types) in ({vtk.VTK_QUAD}, {"quad"}), "expected the OGS all-quad test mesh")
-    quad_points = (4 * np.asarray(indices)[:, None] + np.arange(4)).ravel()
+    types = set(grid.types)
+    if types in ({vtk.VTK_TRIANGLE}, {"triangle"}):
+        points_per_cell = 3
+    else:
+        check(types in ({vtk.VTK_QUAD}, {"quad"}), "unknown OGS reference dataset")
+        points_per_cell = 4
+    rows = (points_per_cell * np.asarray(indices)[:, None] + np.arange(points_per_cell)).ravel()
     for entry in definitions:
         name = entry["name"]
         check(entry["integration_order"] == 2 and
-              fields[name].shape == (len(grid.cells) * 4, entry["number_of_components"]),
+              fields[name].shape == (len(grid.cells) * points_per_cell, entry["number_of_components"]),
               f"unexpected OGS quadrature layout for {name}")
-        fields[name] = fields[name][quad_points]
+        fields[name] = fields[name][rows]
     return fields
 
 
@@ -342,15 +347,24 @@ def main():
             exercise(DATA / f"{label}.vtu", folder, report)
         for label, field, val in (("quad_material_attribute", "material", 5),
                                   ("quad_attribute", "attribute", 5),
-                                  ("ogs-cylinder", "MaterialIDs", 1), ("ogs-layered", "MaterialIDs", 4)):
+                                  ("ogs-cylinder", "MaterialIDs", 1), ("ogs-layered", "MaterialIDs", 4),
+                                  ("ogs-mechanics-2d", "MaterialIDs", 0)):
             source = DATA / f"{label}.vtu"
             oracle = coalesced_mfem(source, folder) if label == "quad_material_attribute" else None
             record = exercise(source, folder, report, oracle=oracle, selection=(field, val),
                               explicit_field=field == "MaterialIDs")
-            if label in ("ogs-cylinder", "ogs-layered"):
-                expected = 2142 if label == "ogs-cylinder" else 83
+            ogs_cell_counts = {"ogs-cylinder": 2142, "ogs-layered": 83, "ogs-mechanics-2d": 148}
+            if label in ogs_cell_counts:
+                expected = ogs_cell_counts[label]
                 check(record["extraction"]["mesh"]["cells"] == expected, f"{label} known selection")
                 check(record["largest_output_array_blocks"] > 1, f"{label} multi-block output")
+            if label == "ogs-mechanics-2d":
+                mesh = record["extraction"]["mesh"]
+                check(mesh["points"] == 98 and mesh["cell_types"] == {"triangle": 148},
+                      "reference material 0 geometry")
+                for name in ("sigma_ip", "epsilon_ip", "epsilon_m_ip"):
+                    check(mesh["global_fields"][name] == {"type": "float64", "tuples": 444, "components": 4},
+                          f"reference material 0 integration field: {name}")
         writer_and_swap_cases(folder, report)
         report["native_vtk"] = check_native_formats(folder, moon, vtk_grid)
     if args.report:

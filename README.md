@@ -60,7 +60,7 @@ moon run examples/library --target wasm-gc
 
 - 支持单文件、单个 `Piece` 的 `UnstructuredGrid`，以及 VTK 编号 0–16 的线性单元。支持 ASCII、内联二进制、raw/base64 追加数据、zlib 和无压缩块、两种字节序与 UInt32/UInt64 块头。
 - 点和单元字段保留数值类型、元组、分量名称与活动字段角色。普通全局数值字段原样携带。几何连接和偏移写为 Int32，单元类型写为 UInt8。二进制输入按内存处理，单个数组解码上限为 256 MiB。
-- 对声明了 `IntegrationPointMetaData` 的 OpenGeoSys 结果，按源单元重排相应积分点块。支持线段、四边形及六面体的一到四阶规则高斯积分。输入包含其他积分布局时，仍可用 `inspect`、`field` 和 `convert` 处理完整网格。
+- 对声明了 `IntegrationPointMetaData` 的 OpenGeoSys 结果，按源单元重排相应积分点块。支持线段、三角形、四边形及六面体的一至四阶积分规则，可在一个网格中混用这些单元。
 - 压缩输出可保留 NaN、无穷和有符号零的原始浮点表示。需要在第三方工具之间交换这些值时，使用默认压缩输出。
 
 ## 运行验证
