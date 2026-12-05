@@ -1,0 +1,56 @@
+"""Exercise the installed command line, including file creation and diagnostics."""
+import csv
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+CLI = ROOT / "dist" / "moonvtu.cjs"
+DATA = ROOT / "tests" / "data"
+
+
+def call(*args, ok=True):
+    result = subprocess.run(["node", str(CLI), *map(str, args)], capture_output=True,
+                            text=True, encoding="utf-8")
+    if (result.returncode == 0) != ok:
+        raise AssertionError((args, result.returncode, result.stdout, result.stderr))
+    return result
+
+
+def main():
+    assert "MoonVTU" in call("--help").stdout
+    assert call("--version").stdout.strip() == "0.1.0"
+    source = DATA / "quad_material_attribute.vtu"
+    with tempfile.TemporaryDirectory() as temp:
+        folder = Path(temp)
+        renamed = folder / "材料 输入.vtu"
+        renamed.write_bytes(source.read_bytes())
+        target = folder / "材料 5.vtu"
+        call("extract", renamed, target, "--material", "5")
+        summary = json.loads(call("inspect", target).stdout)
+        assert (summary["points"], summary["cells"]) == (4, 1)
+        assert [f["name"] for f in summary["cell_fields"]] == ["attribute", "material"]
+        assert list(csv.reader(io.StringIO(call("field", target, "cell", "attribute").stdout))) == [
+            ["cell_id", "attribute"], ["0", "14"]]
+        before = target.read_bytes()
+        assert b"vtkZLibDataCompressor" in before
+        call("extract", renamed, target, "--material", "1", ok=False)
+        assert target.read_bytes() == before
+        call("convert", target, target, "--force", ok=False)
+        assert target.read_bytes() == before
+        call("convert", renamed, target, "--ascii", "--force")
+        assert b'format="ascii"' in target.read_bytes()
+        assert b"vtkZLibDataCompressor" not in target.read_bytes()
+        absent = folder / "absent.vtu"
+        call("extract", renamed, absent, "--material", "5", "--field", "missing", ok=False)
+        assert not absent.exists()
+        call("extract", renamed, absent, "--material", "5", "--garbage", ok=False)
+        assert not absent.exists()
+    print("CLI commands, Unicode paths, material precedence, and output-file handling passed")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/env",
+  "xmyd0915/moonvtu" @vtu,
+  "xmyd0915/moonvtu/model",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "js"
