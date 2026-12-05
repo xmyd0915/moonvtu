@@ -204,6 +204,18 @@ def check_csv(path, location, name, expected, points=None):
          expected, f"CSV {name}")
 
 
+def check_integration_csv(path, name, expected, per_cell, columns=None):
+    rows = list(csv.reader(io.StringIO(moon("field", path, "integration", name))))
+    if columns is None:
+        columns = [name] if expected.shape[1] == 1 else [f"{name}[{i}]" for i in range(expected.shape[1])]
+    check(rows[0] == ["cell_id", "ip_id", *columns], f"CSV integration header: {name}")
+    positions = [(int(row[0]), int(row[1])) for row in rows[1:]]
+    check(positions == [(cell, ip) for cell, count in enumerate(per_cell) for ip in range(count)],
+          f"CSV integration-point identities: {name}")
+    values = np.asarray([row[2:] for row in rows[1:]], dtype=expected.dtype).reshape(expected.shape)
+    same(values, expected, f"CSV integration values: {name}")
+
+
 def compression_blocks(output):
     # The first UInt32 word in a compressed inline header is the zlib block count.
     root = ET.parse(output).getroot()
@@ -280,6 +292,56 @@ def write_vtk(grid, path):
     check(writer.Write() == 1, f"VTK writer failed: {path}")
 
 
+def check_mixed_csv(folder):
+    grid = vtk.vtkUnstructuredGrid()
+    points = vtk.vtkPoints()
+    for p in [(0, 0, 0), (1, 0, 0), (0, 1, 0), (1, 1, 0), (2, 0, 0)]:
+        points.InsertNextPoint(*p)
+    grid.SetPoints(points)
+    for kind, corners in [(vtk.VTK_TRIANGLE, [0, 1, 2]), (vtk.VTK_QUAD, [1, 4, 3, 2])]:
+        ids = vtk.vtkIdList()
+        for corner in corners:
+            ids.InsertNextId(corner)
+        grid.InsertNextCell(kind, ids)
+    meta = {"integration_point_arrays": [{"name": "trace_ip", "number_of_components": 1, "integration_order": 2}]}
+    data = np.array([2**53 + 1, 2**53 + 2, 2**53 + 3, 1, 0, 17, 2**64 - 1], dtype=np.uint64)
+    trace = numpy_to_vtk(data, deep=True)
+    trace.SetName("trace_ip")
+    trace.SetComponentName(0, "sample, id")
+    grid.GetFieldData().AddArray(trace)
+    metadata = numpy_to_vtk(np.frombuffer(json.dumps(meta).encode(), dtype=np.int8), deep=True)
+    metadata.SetName("IntegrationPointMetaData")
+    grid.GetFieldData().AddArray(metadata)
+    source = folder / "mixed-ip.vtu"
+    write_vtk(grid, source)
+    check_integration_csv(source, "trace_ip", data[:, None], [3, 4], ["trace_ip[sample, id]"])
+    return {"cell_types": ["triangle", "quad"], "rows_per_cell": [3, 4], "largest_id": str(int(data[-1]))}
+
+
+def require_detected_swap(original, changed, field_path):
+    for name, read in READERS.items():
+        try:
+            compare(read(original), read(changed), None, name, "intentional swap")
+        except AssertionError as err:
+            check(field_path in str(err), f"swap failed for another reason: {err}")
+        else:
+            raise AssertionError(f"{name} failed to detect swapped {field_path}")
+
+
+def check_triangle_ip_swap(folder):
+    source = folder / "ogs-mechanics-2d-extracted.vtu"
+    grid = vtk_grid(source)
+    stress = grid.GetFieldData().GetArray("sigma_ip")
+    samples = vtk_to_numpy(stress).reshape(grid.GetNumberOfCells(), 3, 4)
+    cell = next(i for i, block in enumerate(samples) if not np.array_equal(block[0], block[1]))
+    samples[cell, [0, 1]] = samples[cell, [1, 0]]
+    stress.Modified()
+    changed = folder / "swapped-triangle-ip.vtu"
+    write_vtk(grid, changed)
+    require_detected_swap(source, changed, "FieldData/sigma_ip")
+    return {"cell_id": cell, "ip_ids": [0, 1], "field": "sigma_ip", "detected_by": list(READERS)}
+
+
 def writer_and_swap_cases(folder, report):
     """Use identifiable payloads on real mixed cells, then move labels across two cells."""
     source = DATA / "ogs-cylinder.vtu"
@@ -309,13 +371,7 @@ def writer_and_swap_cases(folder, report):
     swapped = folder / "vtk-swapped.vtu"
     write_vtk(grid, swapped)
     # Prove both independent geometry+field comparisons reject a same-histogram regression.
-    for name, read in READERS.items():
-        try:
-            compare(read(original), read(swapped), None, name, "intentional swap")
-        except AssertionError as err:
-            check("CellData/MaterialIDs" in str(err), f"swap guard failed for another reason: {err}")
-        else:
-            raise AssertionError(f"{name} failed to detect the swapped material assignment")
+    require_detected_swap(original, swapped, "CellData/MaterialIDs")
     exercise(swapped, folder, report, selection=("MaterialIDs", 0), explicit_field=True)
     report["swapped_cells"] = {"hex": hexa, "wedge": wedge, "before": previous[[hexa, wedge]].tolist(),
                                "after": ids[[hexa, wedge]].tolist(),
@@ -342,6 +398,7 @@ def main():
               "cli_sha256": hashlib.sha256(CLI.read_bytes()).hexdigest(), "cases": {}}
     with TemporaryDirectory(prefix="moonvtu-interop-") as temp:
         folder = Path(temp)
+        ogs_cell_counts = {"ogs-cylinder": 2142, "ogs-layered": 83, "ogs-mechanics-2d": 148}
         for label in ("quad_append_b64_compress", "quad_append_raw_compress", "quad_binary_compress",
                       "meshio-raw-zlib"):
             exercise(DATA / f"{label}.vtu", folder, report)
@@ -353,7 +410,6 @@ def main():
             oracle = coalesced_mfem(source, folder) if label == "quad_material_attribute" else None
             record = exercise(source, folder, report, oracle=oracle, selection=(field, val),
                               explicit_field=field == "MaterialIDs")
-            ogs_cell_counts = {"ogs-cylinder": 2142, "ogs-layered": 83, "ogs-mechanics-2d": 148}
             if label in ogs_cell_counts:
                 expected = ogs_cell_counts[label]
                 check(record["extraction"]["mesh"]["cells"] == expected, f"{label} known selection")
@@ -365,6 +421,20 @@ def main():
                 for name in ("sigma_ip", "epsilon_ip", "epsilon_m_ip"):
                     check(mesh["global_fields"][name] == {"type": "float64", "tuples": 444, "components": 4},
                           f"reference material 0 integration field: {name}")
+            if label in ("ogs-mechanics-2d", "ogs-layered"):
+                # Check CSV directly against the solver output, independently of the rewritten file.
+                per_cell = 3 if label == "ogs-mechanics-2d" else 4
+                reference = read_vtk(source)
+                cells = np.flatnonzero(reference.cell_data[field][:, 0] == val)
+                source_rows = (per_cell * cells[:, None] + np.arange(per_cell)).ravel()
+                names = ["sigma_ip", "epsilon_ip", "epsilon_m_ip"] if per_cell == 3 else ["sigma_ip", "epsilon_ip"]
+                for name in names:
+                    check_integration_csv(folder / f"{label}-extracted.vtu", name,
+                                          reference.field_data[name][source_rows], [per_cell] * len(cells))
+                record["integration_csv"] = {"cells": len(cells), "rows_per_field": len(source_rows),
+                                             "fields": names}
+        report["mixed_integration_csv"] = check_mixed_csv(folder)
+        report["swapped_integration_points"] = check_triangle_ip_swap(folder)
         writer_and_swap_cases(folder, report)
         report["native_vtk"] = check_native_formats(folder, moon, vtk_grid)
     if args.report:

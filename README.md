@@ -21,7 +21,7 @@ node dist/moonvtu.cjs field layer-4.vtu point temperature > temperature.csv
 | 命令 | 用途 |
 | --- | --- |
 | `inspect INPUT` | 输出 JSON，列出点数、单元数、点字段、单元字段及全局字段的名称、数值类型和分量数。 |
-| `field INPUT point\|cell NAME` | 将指定字段写到标准输出。点字段附带三维坐标，单元字段附带文件内的单元索引。 |
+| `field INPUT point\|cell\|integration NAME` | 将指定字段写成 CSV。点字段附带三维坐标，单元字段附带单元号，OpenGeoSys 积分点字段附带单元号和单元内积分点号。 |
 | `extract INPUT OUTPUT --material ID` | 选择材料并紧凑重编号，保持单元内原有的顶点顺序。默认依次查找 `material`、`attribute`、`MaterialIDs`，可用 `--field NAME` 指定其他标量字段。 |
 | `convert INPUT OUTPUT` | 重写整个网格。与 `extract` 一样，默认输出 zlib 压缩文件，`--ascii` 输出可读的有限数值文本，`--force` 替换已有目标。 |
 
@@ -31,6 +31,15 @@ node dist/moonvtu.cjs field layer-4.vtu point temperature > temperature.csv
 node dist/moonvtu.cjs field tests/data/ogs-cylinder.vtu point displacement > displacement.csv
 node dist/moonvtu.cjs extract tests/data/ogs-cylinder.vtu cylinder-0.vtu --material 0
 ```
+
+### 导出某种材料的积分点应力
+
+```sh
+node dist/moonvtu.cjs extract tests/data/ogs-mechanics-2d.vtu material-0.vtu --material 0
+node dist/moonvtu.cjs field material-0.vtu integration sigma_ip > stress.csv
+```
+
+这个算例的材料 0 包含 148 个三角形，每个单元有 3 个积分点。`stress.csv` 的 444 行数据各有 4 个应力分量。`cell_id` 是当前输入文件中的单元号，`ip_id` 在每个单元内从 0 开始计数。要分析应变，可将字段名换成 `epsilon_ip` 或 `epsilon_m_ip`。
 
 ## 在 MoonBit 中使用
 
@@ -55,6 +64,8 @@ fn region(input : Bytes) -> Bytes raise {
 ```sh
 moon run examples/library --target wasm-gc
 ```
+
+`grid.integration_point_field("sigma_ip")` 返回字段数组和各单元的结束位置。位置按积分点行计数。例如结束位置为 `[3, 7]` 时，首个单元的行号为 0–2，第二个单元的行号为 3–6。
 
 ## 格式范围
 

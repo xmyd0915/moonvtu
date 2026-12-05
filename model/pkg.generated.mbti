@@ -36,6 +36,7 @@ pub(all) struct Grid {
 }
 pub fn Grid::extract_cells(Self, Array[Int32]) -> Self raise
 pub fn Grid::extract_material(Self, String, field? : String) -> Self raise
+pub fn Grid::integration_point_field(Self, String) -> (DataArray, Array[Int32]) raise
 pub fn Grid::validate(Self) -> Unit raise
 
 // Type aliases

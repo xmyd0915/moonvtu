@@ -2,12 +2,13 @@
 let usage : String =
   #|MoonVTU — read and filter VTK XML unstructured grids
   #|  moonvtu inspect INPUT
-  #|  moonvtu field INPUT point|cell NAME
+  #|  moonvtu field INPUT point|cell|integration NAME
   #|  moonvtu extract INPUT OUTPUT --material ID [--field NAME] [--ascii] [--force]
   #|  moonvtu convert INPUT OUTPUT [--ascii] [--force]
   #|  moonvtu --version
   #|
-  #|inspect prints JSON; field prints CSV. Outputs use zlib compression by default.
+  #|inspect prints JSON and field prints CSV. Integration fields include cell_id and ip_id.
+  #|Grid outputs use zlib compression by default.
   #|extract looks for material, attribute, then MaterialIDs. Use --field for another name.
 
 ///|
@@ -45,28 +46,8 @@ fn csv_label(name : String) -> String {
 }
 
 ///|
-fn print_field(
-  grid : @model.Grid,
-  association : String,
-  name : String,
-) -> Unit raise {
-  let (fields, count) = match association {
-    "point" => (grid.point_data, point_count(grid))
-    "cell" => (grid.cell_data, grid.types.length())
-    _ => fail("choose point or cell for the field association")
-  }
-  let field = for candidate in fields {
-    if candidate.name == name {
-      break candidate
-    }
-  } nobreak {
-    fail("no " + association + " field named " + name)
-  }
-  let header = if association == "point" {
-    ["point_id", "x", "y", "z"]
-  } else {
-    ["cell_id"]
-  }
+fn print_field_header(field : @model.DataArray, header : Array[String]) -> Unit {
+  let name = field.name
   for c in 0..<field.components {
     let column = match field.component_names.get(c) {
       Some(label) => "\{name}[\{label}]"
@@ -76,6 +57,51 @@ fn print_field(
     header.push(csv_label(column))
   }
   println(header.join(","))
+}
+
+///|
+fn print_field_tuple(
+  field : @model.DataArray,
+  index : Int32,
+  row : Array[String],
+) -> Unit raise {
+  for component in 0..<field.components {
+    row.push(field.value_text(index * field.components + component))
+  }
+  println(row.join(","))
+}
+
+///|
+fn print_field(
+  grid : @model.Grid,
+  association : String,
+  name : String,
+) -> Unit raise {
+  if association == "integration" {
+    let (field, ends) = grid.integration_point_field(name)
+    print_field_header(field, ["cell_id", "ip_id"])
+    let mut start = 0
+    for cell, end in ends {
+      for tuple in start..<end {
+        print_field_tuple(field, tuple, [
+          cell.to_string(),
+          (tuple - start).to_string(),
+        ])
+      }
+      start = end
+    }
+    return
+  }
+  let (fields, count, header) = match association {
+    "point" => (grid.point_data, point_count(grid), ["point_id", "x", "y", "z"])
+    "cell" => (grid.cell_data, grid.types.length(), ["cell_id"])
+    _ => fail("choose point, cell or integration for the field association")
+  }
+  guard fields.search_by(f => f.name == name) is Some(index) else {
+    fail("no " + association + " field named " + name)
+  }
+  let field = fields[index]
+  print_field_header(field, header)
   for i in 0..<count {
     let row = [i.to_string()]
     if association == "point" {
@@ -83,10 +109,7 @@ fn print_field(
         row.push(grid.points.value_text(i * 3 + c))
       }
     }
-    for c in 0..<field.components {
-      row.push(field.value_text(i * field.components + c))
-    }
-    println(row.join(","))
+    print_field_tuple(field, i, row)
   }
 }
 

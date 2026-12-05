@@ -110,3 +110,38 @@ test "triangular quadrature follows the selected cells in a mixed triangle and q
     assert_eq(selected.field_data[0].data, last + first + last)
   }
 }
+
+///|
+test "the requested integration field returns its own tuple boundaries and exact values" {
+  let base = ip_grid()
+  let tags = @model.DataArray::from_ascii(
+    "sample", "UInt64", 1, "9007199254740993 18446744073709551615 17",
+  )
+  let info = {
+    ..base.field_data[1],
+    data: b"{\"integration_point_arrays\":[{\"name\":\"sample\",\"number_of_components\":1,\"integration_order\":1},{\"name\":\"sigma_ip\",\"number_of_components\":2,\"integration_order\":2}]}",
+  }
+  let g = {
+    ..base,
+    field_data: [base.field_data[0], tags, info, base.field_data[2]],
+  }
+  let (stress, ends) = g.integration_point_field("sigma_ip")
+  assert_eq(stress.data, base.field_data[0].data)
+  assert_eq(ends, [4, 8, 12])
+  let (ordered, ends) = g
+    .extract_cells([2, 0])
+    .integration_point_field("sample")
+  assert_eq(ends, [1, 2])
+  assert_eq(ordered.to_ascii(), "17 9007199254740993")
+  @test.assert_raise(() => g.integration_point_field("time"))
+  @test.assert_raise(() => mixed_grid().integration_point_field("stress"))
+  let broken = {
+    ..g,
+    field_data: [base.field_data[0], { ..tags, data: b"", }, info],
+  }
+  @test.assert_raise(() => broken.integration_point_field("sample"))
+  let (intact, _) = broken.integration_point_field("sigma_ip")
+  assert_eq(intact.data, stress.data)
+  let (_, empty) = g.extract_cells([]).integration_point_field("sigma_ip")
+  assert_eq(empty, [])
+}

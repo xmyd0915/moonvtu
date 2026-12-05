@@ -53,6 +53,13 @@ def main():
         call("extract", DATA / "ogs-cylinder.vtu", absent, "--material", "0")
         auto = json.loads(call("inspect", absent).stdout)
         assert (auto["points"], auto["cells"]) == (840, 609)
+        layered = DATA / "ogs-layered.vtu"
+        refused = call("field", layered, "integration", "OGS_VERSION", ok=False)
+        assert not refused.stdout and "OGS_VERSION" in refused.stderr
+        empty = folder / "empty-layer.vtu"
+        call("extract", layered, empty, "--material", "99999")
+        header = ["cell_id", "ip_id", "sigma_ip[0]", "sigma_ip[1]", "sigma_ip[2]", "sigma_ip[3]"]
+        assert list(csv.reader(io.StringIO(call("field", empty, "integration", "sigma_ip").stdout))) == [header]
         alias = folder / "材料 输入.VTU"
         if alias.exists():
             assert json.loads(call("inspect", alias).stdout)["cells"] == 9

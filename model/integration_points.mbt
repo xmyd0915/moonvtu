@@ -56,13 +56,6 @@ fn DataArray::select_integration_points(
   indices : Array[Int32],
 ) -> DataArray raise {
   let stride = self.tuple_stride()
-  let expected = if ends.is_empty() { 0 } else { ends[ends.length() - 1] }
-  let actual = self.data.length() / stride
-  guard actual == expected else {
-    fail(
-      "OpenGeoSys field '\{self.name}' contains \{actual} integration points; the mesh and quadrature require \{expected}",
-    )
-  }
   let out = @buffer.Buffer()
   for cell in indices {
     let start = if cell == 0 { 0 } else { ends[cell - 1] * stride }
@@ -78,14 +71,14 @@ fn DataArray::select_integration_points(
 }
 
 ///|
-fn Grid::select_field_data(
+fn Grid::integration_point_layouts(
   self : Grid,
-  indices : Array[Int32],
-) -> Array[DataArray] raise {
-  let fields = self.field_data.copy()
+  only? : String,
+) -> Array[(Int32, Array[Int32])] raise {
+  let fields = self.field_data
   guard fields.search_by(f => f.name == "IntegrationPointMetaData")
     is Some(index) else {
-    return fields
+    return []
   }
   let source = fields[index]
   guard source.components == 1 && source.dtype is ("Int8" | "UInt8") else {
@@ -105,7 +98,11 @@ fn Grid::select_field_data(
     }
   }
   let layouts : Map[Int32, Array[Int32]] = Map([])
+  let result = []
   for declared in metadata.integration_point_arrays {
+    if only is Some(name) && declared.name != name {
+      continue
+    }
     guard by_name.get(declared.name) is Some(i) else {
       fail(
         "Missing or repeated OpenGeoSys integration-point array '\{declared.name}'",
@@ -127,7 +124,43 @@ fn Grid::select_field_data(
         ends
       }
     }
-    fields[i] = field.select_integration_points(ends, indices)
+    let expected = if ends.is_empty() { 0 } else { ends[ends.length() - 1] }
+    let actual = field.data.length() / field.tuple_stride()
+    guard actual == expected else {
+      fail(
+        "OpenGeoSys field '\{field.name}' contains \{actual} integration points; the mesh and quadrature require \{expected}",
+      )
+    }
+    result.push((i, ends))
+  }
+  result
+}
+
+///|
+/// Read a named OpenGeoSys integration-point field and the exclusive end
+/// tuple index of each cell. The first cell starts at zero. For subsequent
+/// cells, the preceding end is the start. Tuple indices count whole samples
+/// regardless of the field's component count.
+pub fn Grid::integration_point_field(
+  self : Grid,
+  name : String,
+) -> (DataArray, Array[Int32]) raise {
+  self.validate()
+  guard self.integration_point_layouts(only=name) is [(index, ends)] else {
+    fail("No declared OpenGeoSys integration-point field named '\{name}'")
+  }
+  (self.field_data[index], ends)
+}
+
+///|
+fn Grid::select_field_data(
+  self : Grid,
+  indices : Array[Int32],
+) -> Array[DataArray] raise {
+  let fields = self.field_data.copy()
+  for layout in self.integration_point_layouts() {
+    let (i, ends) = layout
+    fields[i] = fields[i].select_integration_points(ends, indices)
   }
   fields
 }
