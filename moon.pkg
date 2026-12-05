@@ -1,0 +1,6 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/string",
+  "xmyd0915/moonvtu/model",
+  "xmyd0915/moonvtu/wire",
+}

@@ -1,0 +1,26 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "xmyd0915/moonvtu"
+
+import {
+  "xmyd0915/moonvtu/model",
+}
+
+// Values
+pub fn decode(Bytes) -> @model.Grid raise
+
+pub fn encode(@model.Grid, ascii? : Bool) -> Bytes raise
+
+// Errors
+pub suberror VtuError {
+  VtuError(String)
+}
+pub impl Show for VtuError
+
+// Types and methods
+
+// Type aliases
+pub using @model {type DataArray}
+
+pub using @model {type Grid}
+
+// Traits
