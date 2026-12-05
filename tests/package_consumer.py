@@ -17,6 +17,10 @@ def main():
         workspace = Path(work)
         library = workspace / "library"
         with ZipFile(archive) as package:
+            for name in ["LICENSE", "licenses/moonbit-core/LICENSE", "licenses/moonbit-core/NOTICE",
+                         "licenses/moonbit-core/ATTRIBUTION.txt"]:
+                if package.read(name) != (ROOT / name).read_bytes():
+                    raise AssertionError(f"Published archive changed {name}")
             package.extractall(library)
         app = workspace / "consumer"
         app.mkdir()

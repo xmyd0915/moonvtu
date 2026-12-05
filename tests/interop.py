@@ -1,7 +1,8 @@
 """Compare the built MoonVTU CLI to independent VTK and meshio readers/writers.
 
 Install tests/requirements.txt, build dist/moonvtu.cjs, then run
-python tests/interop.py [--report report.json]. Only temporary fixtures are rewritten.
+python tests/interop.py [--cli downloaded.cjs] [--report report.json].
+Only temporary fixtures are rewritten.
 """
 
 import argparse
@@ -386,11 +387,14 @@ def writer_and_swap_cases(folder, report):
 
 
 def main():
+    global CLI
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cli", type=Path, default=CLI, help="standalone CLI to verify")
     parser.add_argument("--report", type=Path, help="write successful checks, schemas and hashes as JSON")
     args = parser.parse_args()
+    CLI = args.cli.resolve()
     if not CLI.is_file():
-        parser.exit(1, "Missing dist/moonvtu.cjs. Build the CLI before running interoperability tests.\n")
+        parser.exit(1, f"Missing standalone CLI: {CLI}\n")
     report = {"versions": {"moonvtu": moon("--version").strip(), "VTK": vtk.vtkVersion.GetVTKVersion(),
                            "meshio": meshio.__version__, "numpy": np.__version__,
                            "python": platform.python_version(),
