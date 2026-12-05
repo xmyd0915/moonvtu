@@ -4,7 +4,7 @@ MoonVTU 是一个 MoonBit 非结构网格读写库，附带处理 `.vtu` 仿真�
 
 ## 从样本开始
 
-已安装 Node.js 24 时，下载命令行文件后即可运行 `node moonvtu.cjs --help`。[下载 moonvtu.cjs](https://github.com/xmyd0915/moonvtu/releases/download/v0.2.0/moonvtu.cjs)
+已安装 Node.js 24 时，下载命令行文件后即可运行 `node moonvtu.cjs --help`。文件内含 MoonVTU 的 MIT 许可证、MoonBit 标准库的完整 Apache-2.0 许可证、上游 NOTICE 和作者署名，运行 `node moonvtu.cjs --licenses` 可离线查阅。[下载 moonvtu.cjs](https://github.com/xmyd0915/moonvtu/releases/download/v0.2.1/moonvtu.cjs) · [单独下载许可文本](https://github.com/xmyd0915/moonvtu/releases/download/v0.2.1/LICENSES.txt)
 
 在仓库根目录运行。以下命令使用 MoonBit 1.0.0-rc1、Node.js 24 和 Python 3。打包脚本生成一个可独立运行的文件 `dist/moonvtu.cjs`，运行它只需要 Node.js。
 
@@ -45,10 +45,10 @@ node dist/moonvtu.cjs field material-0.vtu integration sigma_ip > stress.csv
 
 ## 在 MoonBit 中使用
 
-在自己的 MoonBit 项目目录中安装 0.2.0。包的公开类型和函数可在 MoonCakes 查阅。[MoonCakes API 文档](https://mooncakes.io/docs/xmyd0915/moonvtu)
+在自己的 MoonBit 项目目录中安装 0.2.1。包的公开类型和函数可在 MoonCakes 查阅。[MoonCakes API 文档](https://mooncakes.io/docs/xmyd0915/moonvtu@0.2.1)
 
 ```sh
-moon add xmyd0915/moonvtu@0.2.0
+moon add xmyd0915/moonvtu@0.2.1
 ```
 
 在调用包的 `moon.pkg` 中导入 `"xmyd0915/moonvtu" @vtu`。读写接口接收和返回 `Bytes`，文件、内存或网络输入均可复用同一套代码。
@@ -82,10 +82,11 @@ moon run examples/library --target wasm-gc
 moon test --target js
 moon test --target wasm-gc
 python tools/build_cli.py
+python tests/distribution.py
 python tests/cli_smoke.py
 python -m pip install -r tests/requirements.txt
 python tests/interop.py --report _build/interop.json
 python tests/package_consumer.py
 ```
 
-VTK 和 meshio 作为独立读者，核对各单元的有序顶点、材料及字段值。[互操作记录](docs/interop.md) · [VTK XML 格式](https://docs.vtk.org/en/latest/vtk_file_formats/vtkxml_file_format.html) · [MIT 许可证](LICENSE)
+VTK 和 meshio 作为独立读者，核对各单元的有序顶点、材料及字段值。[互操作记录](docs/interop.md) · [VTK XML 格式](https://docs.vtk.org/en/latest/vtk_file_formats/vtkxml_file_format.html) · [源码与独立 CLI 的分发许可](docs/distribution.md)

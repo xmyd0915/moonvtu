@@ -6,6 +6,7 @@ let usage : String =
   #|  moonvtu extract INPUT OUTPUT --material ID [--field NAME] [--ascii] [--force]
   #|  moonvtu convert INPUT OUTPUT [--ascii] [--force]
   #|  moonvtu --version
+  #|  moonvtu --licenses  (standalone Node.js file)
   #|
   #|inspect prints JSON and field prints CSV. Integration fields include cell_id and ip_id.
   #|Grid outputs use zlib compression by default.
@@ -121,7 +122,7 @@ fn run(args : Array[String]) -> Unit raise {
       return
     }
     ["--version"] => {
-      println("0.2.0")
+      println("0.2.1")
       return
     }
     ["inspect", path] => {
