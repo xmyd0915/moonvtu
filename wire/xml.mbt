@@ -36,12 +36,34 @@ fn xml_scalar(code : Int32) -> Bool {
 }
 
 ///|
-fn xml_plain(input : BytesView) -> String raise {
-  let s = @utf8.decode(input, ignore_bom=true)
+fn xml_plain(input : BytesView, attribute~ : Bool = false) -> String raise {
+  let s = @utf8.decode(input)
+  let mut normalize = false
   for c in s {
     guard xml_scalar(c.to_int()) else { raise Failure("Invalid XML character") }
+    if c == '\r' || (attribute && c is ('\n' | '\t')) {
+      normalize = true
+    }
   }
-  s
+  if !normalize {
+    return s
+  }
+  let out = StringBuilder()
+  let mut previous_cr = false
+  for c in s {
+    let skip_lf = previous_cr && c == '\n'
+    previous_cr = c == '\r'
+    if !skip_lf {
+      out.write_char(
+        match c {
+          '\r' | '\n' => if attribute { ' ' } else { '\n' }
+          '\t' if attribute => ' '
+          _ => c
+        },
+      )
+    }
+  }
+  out.to_string()
 }
 
 ///|
@@ -85,13 +107,15 @@ fn entity_char(name : BytesView) -> Char raise {
 }
 
 ///|
-fn xml_text(input : BytesView) -> String raise {
-  guard input.find(b"&") is Some(first) else { return xml_plain(input) }
+fn xml_text(input : BytesView, attribute~ : Bool = false) -> String raise {
+  guard input.find(b"&") is Some(first) else {
+    return xml_plain(input, attribute~)
+  }
   let result = StringBuilder()
   let mut start = 0
   let mut amp = first
   while true {
-    result.write_string(xml_plain(input[start:amp]))
+    result.write_string(xml_plain(input[start:amp], attribute~))
     let name_start = amp + 1
     guard input[name_start:].find(b";") is Some(n) else {
       raise Failure("Unterminated VTU XML entity")
@@ -102,7 +126,7 @@ fn xml_text(input : BytesView) -> String raise {
     guard input[start:].find(b"&") is Some(next) else { break }
     amp = start + next
   }
-  result.write_string(xml_plain(input[start:]))
+  result.write_string(xml_plain(input[start:], attribute~))
   result.to_string()
 }
 
@@ -212,7 +236,7 @@ fn XmlReader::attributes(self : XmlReader) -> Map[String, String] raise {
     guard value.find(b"<") is None else {
       raise Failure("Unexpected '<' in XML attribute")
     }
-    attrs[key] = xml_text(value)
+    attrs[key] = xml_text(value, attribute=true)
   }
   attrs
 }
@@ -322,7 +346,11 @@ fn XmlReader::element(self : XmlReader, depth : Int32) -> Element raise {
           raise Failure("Unclosed XML element: \{tag}")
         }
         self.pos += n
-        text.write_string(xml_text(self.input[start:self.pos]))
+        let content = self.input[start:self.pos]
+        guard content.find(b"]]>") is None else {
+          raise Failure("Unexpected ']]>' in XML text")
+        }
+        text.write_string(xml_text(content))
       }
     }
   }

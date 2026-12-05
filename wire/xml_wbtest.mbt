@@ -35,6 +35,16 @@ test "ordinary XML decodes text, numeric references and CDATA" {
 }
 
 ///|
+test "XML normalizes literal whitespace but preserves character references and interior BOM" {
+  let doc = parse_document(
+    b"<x a='\xef\xbb\xbfA\r\nB\tC&#9;D'>a\r\nb\rc<![CDATA[\r\nd]]></x>",
+  )
+  assert_true(doc.root.attrs.get("a") == Some("\uFEFFA B C\tD"))
+  assert_true(doc.root.text == "a\nb\nc\nd")
+  assert_true(rejects(() => parse_document(b"<x>]]></x>")))
+}
+
+///|
 test "report malformed XML, entities, attributes, or missing appended sentinel" {
   for
     input in [
