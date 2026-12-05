@@ -4,6 +4,8 @@ MoonVTU 是一个 MoonBit 非结构网格读写库，附带处理 `.vtu` 仿真�
 
 ## 从样本开始
 
+已安装 Node.js 24 时，下载命令行文件后即可运行 `node moonvtu.cjs --help`。[下载 moonvtu.cjs](https://github.com/xmyd0915/moonvtu/releases/download/v0.2.0/moonvtu.cjs)
+
 在仓库根目录运行。以下命令使用 MoonBit 1.0.0-rc1、Node.js 24 和 Python 3。打包脚本生成一个可独立运行的文件 `dist/moonvtu.cjs`，运行它只需要 Node.js。
 
 ```sh
@@ -43,10 +45,10 @@ node dist/moonvtu.cjs field material-0.vtu integration sigma_ip > stress.csv
 
 ## 在 MoonBit 中使用
 
-在自己的 MoonBit 项目目录中安装 0.1.0。包的公开类型和函数可在 MoonCakes 查阅。[MoonCakes API 文档](https://mooncakes.io/docs/xmyd0915/moonvtu)
+在自己的 MoonBit 项目目录中安装 0.2.0。包的公开类型和函数可在 MoonCakes 查阅。[MoonCakes API 文档](https://mooncakes.io/docs/xmyd0915/moonvtu)
 
 ```sh
-moon add xmyd0915/moonvtu@0.1.0
+moon add xmyd0915/moonvtu@0.2.0
 ```
 
 在调用包的 `moon.pkg` 中导入 `"xmyd0915/moonvtu" @vtu`。读写接口接收和返回 `Bytes`，文件、内存或网络输入均可复用同一套代码。

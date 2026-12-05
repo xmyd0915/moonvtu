@@ -1,5 +1,6 @@
 """Run an independent MoonBit consumer against the locally packaged module."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 from zipfile import ZipFile
@@ -9,7 +10,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     subprocess.run(["moon", "package"], cwd=ROOT, check=True)
-    archive = ROOT / "_build/publish/xmyd0915-moonvtu-0.1.0.zip"
+    manifest = (ROOT / "moon.mod").read_text(encoding="utf-8")
+    version = re.search(r'^version\s*=\s*"([^"]+)"\s*$', manifest, re.MULTILINE).group(1)
+    archive = ROOT / "_build/publish" / f"xmyd0915-moonvtu-{version}.zip"
     with tempfile.TemporaryDirectory(prefix="moonvtu-consumer-") as work:
         workspace = Path(work)
         library = workspace / "library"
@@ -19,7 +22,7 @@ def main():
         app.mkdir()
         (app / "moon.mod").write_text(
             'name = "example/consumer"\nversion = "0.1.0"\n'
-            'import { "xmyd0915/moonvtu@0.1.0" }\n', encoding="utf-8")
+            f'import {{ "xmyd0915/moonvtu@{version}" }}\n', encoding="utf-8")
         (app / "moon.pkg").write_text(
             'import { "xmyd0915/moonvtu" @vtu }\npkgtype(kind: "executable")\n',
             encoding="utf-8")

@@ -22,7 +22,8 @@ def call(*args, ok=True):
 
 def main():
     assert "MoonVTU" in call("--help").stdout
-    assert call("--version").stdout.strip() == "0.1.0"
+    version = call("--version").stdout.strip()
+    assert f'version = "{version}"' in (ROOT / "moon.mod").read_text(encoding="utf-8").splitlines()
     source = DATA / "quad_material_attribute.vtu"
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp)

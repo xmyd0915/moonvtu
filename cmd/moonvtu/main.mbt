@@ -121,7 +121,7 @@ fn run(args : Array[String]) -> Unit raise {
       return
     }
     ["--version"] => {
-      println("0.1.0")
+      println("0.2.0")
       return
     }
     ["inspect", path] => {
