@@ -1,0 +1,5 @@
+import {
+  "xmyd0915/moonvtu" @vtu,
+}
+
+pkgtype(kind: "executable")

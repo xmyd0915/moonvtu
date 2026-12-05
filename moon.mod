@@ -12,4 +12,4 @@ preferred_target = "js"
 
 description = "Read, filter and write VTK XML unstructured grids with their result fields"
 
-keywords = ["vtk", "vtu", "mesh", "finite-element", "scientific-computing"]
+keywords = [ "vtk", "vtu", "mesh", "finite-element", "scientific-computing" ]
