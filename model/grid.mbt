@@ -126,7 +126,9 @@ fn DataArray::take_tuples(
 
 ///|
 /// Select cells in the requested order. Point IDs follow first use in the result.
-/// An empty selection retains the field schemas, active roles and FieldData.
+/// Global FieldData survives unchanged. OpenGeoSys integration-point fields
+/// declared in IntegrationPointMetaData follow the cells. Orders 1–4 on
+/// linear lines, quadrilaterals and hexahedra are supported, including mixtures.
 pub fn Grid::extract_cells(self : Grid, indices : Array[Int32]) -> Grid raise {
   self.validate()
   self.select_validated(indices)
@@ -167,7 +169,7 @@ fn Grid::select_validated(self : Grid, indices : Array[Int32]) -> Grid raise {
     types,
     point_data: self.point_data.map(a => a.take_tuples(point_ids)),
     cell_data: self.cell_data.map(a => a.take_tuples(indices)),
-    field_data: self.field_data.copy(),
+    field_data: self.select_field_data(indices),
     point_roles: self.point_roles.copy(),
     cell_roles: self.cell_roles.copy(),
   }
