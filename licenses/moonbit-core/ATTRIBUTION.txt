@@ -1,0 +1,8 @@
+MoonBit standard library (moonbitlang/core 1.0.0-rc1+3c0520448)
+Copyright 2026 International Digital Economy Academy
+Licensed under the Apache License, Version 2.0.
+Upstream: https://github.com/moonbitlang/core
+Source archive: https://cli.moonbitlang.com/cores/core-1.0.0-rc1%2B3c0520448.zip
+
+Additional attribution from float/ryu.mbt (floating-point formatting):
+Portions Copyright 2018 Ulf Adams, licensed under Apache-2.0.
