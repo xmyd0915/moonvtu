@@ -34,6 +34,12 @@ node dist/moonvtu.cjs extract tests/data/ogs-cylinder.vtu cylinder-0.vtu --mater
 
 ## 在 MoonBit 中使用
 
+在自己的 MoonBit 项目目录中安装 0.1.0。包的公开类型和函数可在 MoonCakes 查阅。[MoonCakes API 文档](https://mooncakes.io/docs/xmyd0915/moonvtu)
+
+```sh
+moon add xmyd0915/moonvtu@0.1.0
+```
+
 在调用包的 `moon.pkg` 中导入 `"xmyd0915/moonvtu" @vtu`。读写接口接收和返回 `Bytes`，文件、内存或网络输入均可复用同一套代码。
 
 ```moonbit
