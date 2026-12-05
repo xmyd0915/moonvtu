@@ -1,0 +1,43 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "xmyd0915/moonvtu/model"
+
+// Values
+pub fn int_array(String, Array[Int32], String) -> DataArray raise
+
+pub fn scalar_width(String) -> Int32 raise
+
+// Errors
+
+// Types and methods
+pub(all) struct DataArray {
+  name : String
+  dtype : String
+  components : Int32
+  component_names : Map[Int32, String]
+  id_type : Bool
+  data : Bytes
+}
+pub fn DataArray::from_ascii(String, String, Int32, String, component_names? : Map[Int32, String], id_type? : Bool) -> Self raise
+pub fn DataArray::integers(Self) -> Array[Int32] raise
+pub fn DataArray::to_ascii(Self, finite_only? : Bool) -> String raise
+pub fn DataArray::validate(Self) -> Unit raise
+pub fn DataArray::value_text(Self, Int32) -> String raise
+
+pub(all) struct Grid {
+  points : DataArray
+  connectivity : Array[Int32]
+  offsets : Array[Int32]
+  types : Array[Int32]
+  point_data : Array[DataArray]
+  cell_data : Array[DataArray]
+  point_roles : Map[String, String]
+  cell_roles : Map[String, String]
+  field_data : Array[DataArray]
+}
+pub fn Grid::extract_cells(Self, Array[Int32]) -> Self raise
+pub fn Grid::extract_material(Self, String, field? : String) -> Self raise
+pub fn Grid::validate(Self) -> Unit raise
+
+// Type aliases
+
+// Traits

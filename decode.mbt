@@ -110,7 +110,18 @@ fn read_array(
   guard node.tag == "DataArray" else {
     raise VtuError("expected numeric DataArray, found <\{node.tag}>")
   }
-  for attr in node.attrs.keys() {
+  let component_names : Map[Int32, String] = Map([])
+  for attr, value in node.attrs {
+    if attr.strip_prefix("ComponentName") is Some(suffix) {
+      let index = @string.parse_int(suffix, radix=10) catch {
+        _ => raise VtuError("invalid component index in \{attr}")
+      }
+      guard index >= 0 && index.to_string() == suffix.to_owned() else {
+        raise VtuError("invalid component index in \{attr}")
+      }
+      component_names[index] = value
+      continue
+    }
     guard attr
       is ("Name"
       | "type"
@@ -135,6 +146,11 @@ fn read_array(
     }
   }
   let name = node.attrs.get_or_default("Name", "")
+  let id_type = match node.attrs.get("IdType") {
+    None | Some("0") => false
+    Some("1") => true
+    Some(value) => raise VtuError("invalid IdType '\{value}' in '\{name}'")
+  }
   let dtype = required(node.attrs, "type", "DataArray")
   let width = @model.scalar_width(dtype)
   let components = count_value(
@@ -146,7 +162,14 @@ fn read_array(
   }
   let format = node.attrs.get_or_default("format", "ascii")
   let array : DataArray = if format == "ascii" {
-    DataArray::from_ascii(name, dtype, components, node.text)
+    DataArray::from_ascii(
+      name,
+      dtype,
+      components,
+      node.text,
+      component_names~,
+      id_type~,
+    )
   } else {
     let (source, offset, b64) = match format {
       "binary" => (@utf8.encode(node.text), 0, true)
@@ -170,20 +193,27 @@ fn read_array(
       encoding.compressed,
       encoding.header64,
       encoding.big_endian,
+      exact=format == "binary",
     )
     let data = if encoding.big_endian && width > 1 {
       @wire.swap_endian(bytes, width)
     } else {
       bytes
     }
-    { name, dtype, components, data, }
-  }
-  let size = array.data.length()
-  guard size % width == 0 && size / width % components == 0 else {
-    raise VtuError("incomplete tuple in DataArray \{name}")
+    let array : DataArray = {
+      name,
+      dtype,
+      components,
+      component_names,
+      id_type,
+      data,
+    }
+    array.validate()
+    array
   }
   if node.attrs.get("NumberOfTuples") is Some(text) {
-    guard count_value(text, "NumberOfTuples") == size / width / components else {
+    guard count_value(text, "NumberOfTuples") ==
+      array.data.length() / width / components else {
       raise VtuError("NumberOfTuples disagrees with data in \{name}")
     }
   }

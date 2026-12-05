@@ -77,3 +77,75 @@ test "swap scalar bytes independently" {
   assert_true(rejects(() => swap_endian(b"abc", 2)))
   assert_true(rejects(() => swap_endian(b"ab", 0)))
 }
+
+///|
+test "inline exact reads include base64 padding and exclude extra decoded bytes" {
+  for data in [b"AwAAAA==YWJj \n", b"AwAAAGFiYw=\t=\r\n"] {
+    assert_true(
+      decode_block(data, 0, true, false, false, false, exact=true) == b"abc",
+    )
+  }
+  for
+    data in [
+      b"AwAAAGFiY1g=", b"AwAAAA==YWJjWA==", b"AwAAAGFiYw==!", b"AwAAAGFiYw===",
+    ] {
+    assert_true(
+      rejects(() => decode_block(data, 0, true, false, false, false, exact=true)),
+    )
+  }
+  assert_true(
+    rejects(() => {
+      decode_block(
+        b"\x01\x00\x00\x00a ",
+        0,
+        false,
+        false,
+        false,
+        false,
+        exact=true,
+      )
+    }),
+  )
+}
+
+///|
+test "strict compressed frames reject tails for zero, one and multiple zlib blocks" {
+  for raw in [b"", b"abcd", b"xy".repeat(20000)] {
+    let frame = @utf8.encode(encode_block(raw))
+    assert_true(
+      decode_block(frame + b"\n", 0, true, true, false, false, exact=true) ==
+      raw,
+    )
+    assert_true(
+      rejects(() => {
+        decode_block(frame + b"WA==", 0, true, true, false, false, exact=true)
+      }),
+    )
+  }
+  assert_true(
+    rejects(() => {
+      decode_block(
+        b"AAAAAACAAAAAAAAA!",
+        0,
+        true,
+        true,
+        false,
+        false,
+        exact=true,
+      )
+    }),
+  )
+}
+
+///|
+test "adjacent appended arrays are addressed independently at their encoded offsets" {
+  let first = b"AwAAAGFiYw=="
+  let stream = first + b"AwAAAA==ZGVm"
+  assert_true(decode_block(stream, 0, true, false, false, false) == b"abc")
+  assert_true(
+    decode_block(stream, first.length(), true, false, false, false) == b"def",
+  )
+  assert_true(
+    rejects(() => decode_block(stream, 0, true, false, false, false, exact=true)),
+  )
+}

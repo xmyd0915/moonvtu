@@ -56,7 +56,7 @@ fn validate_fields(
       fail("Duplicate array '\{field.name}' in \{association}")
     }
     names[field.name] = true
-    let tuples = field.data.length() / field.tuple_stride()
+    let tuples = field.data.length() / field.validated_stride()
     if count is Some(expected) && tuples != expected {
       fail(
         "Array '\{field.name}' in \{association} has \{tuples} tuples, expected \{expected}",
@@ -78,7 +78,7 @@ pub fn Grid::validate(self : Grid) -> Unit raise {
   guard self.points.components == 3 else {
     fail("Points must contain three components per tuple")
   }
-  let points = self.points.data.length() / self.points.tuple_stride()
+  let points = self.points.data.length() / self.points.validated_stride()
   let cells = self.types.length()
   guard self.offsets.length() == cells else {
     fail("Cell types and offsets have different lengths")
@@ -221,7 +221,7 @@ fn Scalar::matches_id(
 
 ///|
 /// Select the exact decimal integer ID from scalar CellData. By default,
-/// "material" takes priority over "attribute". Floating labels match only if
+/// Look for "material", "attribute", then OpenGeoSys "MaterialIDs". Floating labels match only if
 /// their represented value is integral and equal to the requested ID.
 pub fn Grid::extract_material(
   self : Grid,
@@ -233,15 +233,21 @@ pub fn Grid::extract_material(
   let field_index = match field {
     Some(name) => self.cell_data.search_by(a => a.name == name)
     None =>
-      match self.cell_data.search_by(a => a.name == "material") {
-        Some(i) => Some(i)
-        None => self.cell_data.search_by(a => a.name == "attribute")
+      for name in ["material", "attribute", "MaterialIDs"] {
+        if self.cell_data.search_by(a => a.name == name) is Some(i) {
+          break Some(i)
+        }
+      } nobreak {
+        None
       }
   }
   guard field_index is Some(index) else {
     match field {
       Some(name) => fail("No CellData array named '\{name}'")
-      None => fail("No material or attribute array in CellData")
+      None =>
+        fail(
+          "No material, attribute or MaterialIDs cell array; use --field to choose a material array",
+        )
     }
   }
   let labels = self.cell_data[index]

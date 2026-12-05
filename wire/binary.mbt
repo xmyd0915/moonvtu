@@ -95,6 +95,8 @@ const MAX_ARRAY_BYTES = 268435456
 ///|
 /// Read one array at a physical offset measured from the appended underscore
 /// (or zero for inline data). Stop before the next array in the same source.
+/// Pass exact=true for isolated inline data to reject trailing bytes. Base64
+/// permits XML whitespace after its last complete quartet.
 /// Each decoded array is limited to 256 MiB and at most 1,048,576 blocks.
 pub fn decode_block(
   source : Bytes,
@@ -103,6 +105,7 @@ pub fn decode_block(
   compressed : Bool,
   header64 : Bool,
   big_endian : Bool,
+  exact~ : Bool = false,
 ) -> Bytes raise {
   guard offset >= 0 && offset <= source.length() else {
     raise Failure("Invalid VTU data offset")
@@ -115,6 +118,28 @@ pub fn decode_block(
     pending: 0,
   }
   let width = if header64 { 8 } else { 4 }
+  let result = reader.decode_payload(compressed, width, big_endian)
+  if exact {
+    if base64_encoded {
+      while reader.pos < source.length() &&
+            source[reader.pos] is (b' ' | b'\t' | b'\r' | b'\n') {
+        reader.pos += 1
+      }
+    }
+    guard reader.pending == 0 && reader.pos == source.length() else {
+      raise Failure("Trailing data in VTU binary array")
+    }
+  }
+  result
+}
+
+///|
+fn BlockReader::decode_payload(
+  reader : BlockReader,
+  compressed : Bool,
+  width : Int32,
+  big_endian : Bool,
+) -> Bytes raise {
   let first = reader.word(width, big_endian)
   if !compressed {
     guard first <= MAX_ARRAY_BYTES else {

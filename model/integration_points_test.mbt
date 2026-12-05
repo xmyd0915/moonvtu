@@ -5,6 +5,8 @@ fn ip_grid() -> @model.Grid raise {
     name: "IntegrationPointMetaData",
     dtype: "Int8",
     components: 1,
+    component_names: Map([]),
+    id_type: false,
     data: b"{\"integration_point_arrays\":[{\"integration_order\":2,\"name\":\"sigma_ip\",\"number_of_components\":2}]}",
   }
   let stress = @model.DataArray::from_ascii(

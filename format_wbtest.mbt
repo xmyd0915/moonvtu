@@ -78,6 +78,21 @@ test "appended base64 and raw offsets address physical source bytes" {
 }
 
 ///|
+test "inline payload ends at its own array boundary" {
+  let xml = triangle_xml().replace(
+    old="format=\"ascii\">13 -2 5",
+    new="format=\"binary\">BgAAAA0A/v8FAA==qg==",
+  )
+  let rejected = try {
+    ignore(decode(@utf8.encode(xml)))
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(rejected)
+}
+
+///|
 test "MFEM repeated CellData retains both scalar arrays and the final active role" {
   let xml = triangle_xml()
     .replace(
@@ -98,6 +113,62 @@ test "MFEM repeated CellData retains both scalar arrays and the final active rol
 }
 
 ///|
+test "sparse named components survive extraction and both VTU writer modes" {
+  let xml = triangle_xml().replace(
+    old="Name=\"force\"",
+    new="Name=\"force\" ComponentName2=\"剪切 &amp; &quot;XY&quot;\" ComponentName0=\"X,X\"",
+  )
+  let grid = decode(@utf8.encode(xml)).extract_cells([0])
+  for ascii in [false, true] {
+    let output = encode(grid, ascii~)
+    let field = decode(output).cell_data[0]
+    assert_eq(field.component_names.get(0), Some("X,X"))
+    assert_eq(field.component_names.get(1), None)
+    assert_eq(field.component_names.get(2), Some("剪切 & \"XY\""))
+    assert_eq(field.data, grid.cell_data[0].data)
+  }
+}
+
+///|
+test "default binary retains IEEE nonfinite bits and ASCII diagnoses the field" {
+  let original = decode(@utf8.encode(triangle_xml()))
+  for
+    (dtype, bits) in [
+      ("Float32", b"\x31\x12\xc0\x7f\x00\x00\x80\xff"),
+      (
+        "Float64", b"\x77\x21\x00\x00\x00\x00\xf8\x7f\x00\x00\x00\x00\x00\x00\xf0\x7f",
+      ),
+    ] {
+    let field = { ..original.field_data[0], name: "stress", dtype, data: bits, }
+    let grid = { ..original, field_data: [field], }
+    assert_eq(decode(encode(grid)).field_data[0].data, bits)
+    let diagnostic = try {
+      ignore(encode(grid, ascii=true))
+      ""
+    } catch {
+      e => e.to_string()
+    }
+    assert_true(diagnostic.contains("stress") && diagnostic.contains("binary"))
+  }
+}
+
+///|
+test "IdType marker on original cell IDs survives both output modes and extraction" {
+  let xml = triangle_xml().replace(
+    old="</CellData>",
+    new="<DataArray type=\"Int64\" IdType=\"1\" Name=\"vtkOriginalCellIds\">9007199254740993</DataArray></CellData>",
+  )
+  let grid = decode(@utf8.encode(xml)).extract_cells([0])
+  for ascii in [true, false] {
+    let output = encode(grid, ascii~)
+    assert_true(@utf8.decode(output).contains("IdType=\"1\""))
+    let ids = decode(output).cell_data[1]
+    assert_eq(ids.dtype, "Int64")
+    assert_eq(ids.to_ascii(), "9007199254740993")
+  }
+}
+
+///|
 test "reject ambiguous or unsupported topology and inconsistent tuple counts" {
   for
     (before, after) in [
@@ -114,7 +185,8 @@ test "reject ambiguous or unsupported topology and inconsistent tuple counts" {
       ),
       ("<Cells>", "<CellsExtra>"),
       ("13 -2 5", "13 -2"),
-      ("Name=\"force\"", "Name=\"force\" ComponentName0=\"east\""),
+      ("Name=\"force\"", "Name=\"force\" ComponentName3=\"east\""),
+      ("Name=\"force\"", "Name=\"force\" ComponentNameX=\"east\""),
       ("<UnstructuredGrid>", "<UnstructuredGrid TimeValues=\"0 1\">"),
       ("Name=\"step\"", "Name=\"step\" TimeStep=\"0\""),
       ("type=\"UInt8\" Name=\"types\"", "type=\"Float32\" Name=\"types\""),

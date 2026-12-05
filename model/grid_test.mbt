@@ -26,6 +26,16 @@ fn mixed_grid() -> @model.Grid raise {
 }
 
 ///|
+test "grid rejects manually constructed invalid coordinate and field metadata" {
+  let grid = mixed_grid()
+  let coordinates = { ..grid, points: { ..grid.points, id_type: true, }, }
+  @test.assert_raise(() => coordinates.validate())
+  let field = { ..grid.field_data[0], component_names: { 1: "absent" }, }
+  let globals = { ..grid, field_data: [field], }
+  @test.assert_raise(() => globals.validate())
+}
+
+///|
 test "mixed cell extraction preserves requested order and the local corner ordering" {
   let g = mixed_grid().extract_cells([2, 0])
   g.validate()

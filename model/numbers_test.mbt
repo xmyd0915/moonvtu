@@ -58,3 +58,35 @@ test "ASCII preserves floating signed zero and understands nonfinite results" {
     )
   }
 }
+
+///|
+test "construct sparse named components and validate the VTK IdType marker" {
+  let a = @model.DataArray::from_ascii(
+    "ids",
+    "Int64",
+    2,
+    "1 2",
+    component_names={ 1: "local" },
+    id_type=true,
+  )
+  assert_eq(a.component_names.get(1), Some("local"))
+  assert_true(a.id_type)
+  @test.assert_raise(() => {
+    @model.DataArray::from_ascii("x", "Int32", 2, "", component_names={
+      2: "bad",
+    })
+  })
+  @test.assert_raise(() => {
+    @model.DataArray::from_ascii("x", "Float32", 1, "1", id_type=true)
+  })
+}
+
+///|
+test "finite VTK ASCII rejects every nonfinite value in both float widths" {
+  for dtype in ["Float32", "Float64"] {
+    for token in ["nan", "inf", "-inf"] {
+      let a = @model.DataArray::from_ascii("sigma", dtype, 1, token)
+      @test.assert_raise(() => a.to_ascii(finite_only=true))
+    }
+  }
+}

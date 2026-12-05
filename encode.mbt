@@ -37,6 +37,12 @@ fn write_array(
     out.write_string(" Name=\"\{xml_attribute(array.name)}\"")
   }
   out.write_string(" NumberOfComponents=\"\{array.components}\"")
+  for index, label in array.component_names {
+    out.write_string(" ComponentName\{index}=\"\{xml_attribute(label)}\"")
+  }
+  if array.id_type {
+    out.write_string(" IdType=\"1\"")
+  }
   if field {
     let n = array.data.length() /
       @model.scalar_width(array.dtype) /
@@ -45,7 +51,7 @@ fn write_array(
   }
   if ascii {
     out.write_string(" format=\"ascii\">")
-    out.write_string(array.to_ascii())
+    out.write_string(array.to_ascii(finite_only=true))
   } else {
     out.write_string(" format=\"binary\">")
     out.write_string(@wire.encode_block(array.data))

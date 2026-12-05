@@ -4,6 +4,8 @@ pub(all) struct DataArray {
   name : String
   dtype : String
   components : Int32
+  component_names : Map[Int32, String]
+  id_type : Bool
   data : Bytes
 }
 
@@ -30,6 +32,28 @@ fn DataArray::tuple_stride(self : DataArray) -> Int32 raise {
     fail("Incomplete \{self.components}-component tuple in '\{self.name}'")
   }
   stride
+}
+
+///|
+fn DataArray::validated_stride(self : DataArray) -> Int32 raise {
+  let stride = self.tuple_stride()
+  for index in self.component_names.keys() {
+    guard index >= 0 && index < self.components else {
+      fail(
+        "Component index \{index} is outside '\{self.name}' (\{self.components} components)",
+      )
+    }
+  }
+  guard !self.id_type || self.dtype is ("Int32" | "Int64") else {
+    fail("VTK IdType in '\{self.name}' requires Int32 or Int64 storage")
+  }
+  stride
+}
+
+///|
+/// Validate this numeric array's tuple layout and XML type/component metadata.
+pub fn DataArray::validate(self : DataArray) -> Unit raise {
+  ignore(self.validated_stride())
 }
 
 ///|
@@ -84,9 +108,18 @@ pub fn DataArray::from_ascii(
   dtype : String,
   components : Int32,
   text : String,
+  component_names~ : Map[Int32, String] = Map([]),
+  id_type~ : Bool = false,
 ) -> DataArray raise {
-  let empty : DataArray = { name, dtype, components, data: b"", }
-  let stride = empty.tuple_stride()
+  let empty : DataArray = {
+    name,
+    dtype,
+    components,
+    component_names,
+    id_type,
+    data: b"",
+  }
+  let stride = empty.validated_stride()
   let width = scalar_width(dtype)
   let out = @buffer.Buffer()
   let mut start = 0
@@ -167,14 +200,33 @@ pub fn DataArray::value_text(
 }
 
 ///|
-pub fn DataArray::to_ascii(self : DataArray) -> String raise {
+/// Produce whitespace-separated scalars. With finite_only=true the result is
+/// suitable for VTK's ASCII reader, which rejects NaN and infinities.
+pub fn DataArray::to_ascii(
+  self : DataArray,
+  finite_only~ : Bool = false,
+) -> String raise {
   let width = self.tuple_stride() / self.components
   let out = StringBuilder()
   for i in 0..<(self.data.length() / width) {
     if i > 0 {
       out.write_char(' ')
     }
-    out.write_string(self.scalar_at(i * width).as_text())
+    let value = self.scalar_at(i * width)
+    if finite_only {
+      let finite = match value {
+        Single(x) => x.to_double().is_finite()
+        Real(x) => x.is_finite()
+        _ => true
+      }
+      guard finite else {
+        let name = if self.name.is_empty() { "Points" } else { self.name }
+        raise Failure(
+          "Cannot write nonfinite \{self.dtype} at scalar \{i} in '\{name}' as VTK ASCII; use default binary output",
+        )
+      }
+    }
+    out.write_string(value.as_text())
   }
   out.to_string()
 }
@@ -221,5 +273,12 @@ pub fn int_array(
       write_signed(out, dtype, v.to_int64())
     }
   }
-  { name, dtype, components: 1, data: out.to_bytes(), }
+  {
+    name,
+    dtype,
+    components: 1,
+    component_names: Map([]),
+    id_type: false,
+    data: out.to_bytes(),
+  }
 }

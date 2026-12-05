@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "xmyd0915/moonvtu/wire"
+
+// Values
+pub fn decode_block(Bytes, Int32, Bool, Bool, Bool, Bool, exact? : Bool) -> Bytes raise
+
+pub fn encode_block(Bytes) -> String
+
+pub fn parse_document(Bytes) -> Document raise
+
+pub fn swap_endian(Bytes, Int32) -> Bytes raise
+
+// Errors
+
+// Types and methods
+pub(all) struct Document {
+  root : Element
+  appended : Bytes
+  appended_mode : String
+}
+
+pub(all) struct Element {
+  tag : String
+  attrs : Map[String, String]
+  children : Array[Element]
+  text : String
+}
+
+// Type aliases
+
+// Traits
