@@ -45,10 +45,22 @@ def main():
         assert b'format="ascii"' in target.read_bytes()
         assert b"vtkZLibDataCompressor" not in target.read_bytes()
         absent = folder / "absent.vtu"
-        call("extract", renamed, absent, "--material", "5", "--field", "missing", ok=False)
+        error = call("extract", renamed, absent, "--material", "5", "--field", "missing", ok=False)
+        assert "missing" in error.stderr and ".mbt:" not in error.stderr and not error.stdout
         assert not absent.exists()
         call("extract", renamed, absent, "--material", "5", "--garbage", ok=False)
         assert not absent.exists()
+        call("extract", DATA / "ogs-cylinder.vtu", absent, "--material", "0")
+        auto = json.loads(call("inspect", absent).stdout)
+        assert (auto["points"], auto["cells"]) == (840, 609)
+        alias = folder / "材料 输入.VTU"
+        if alias.exists():
+            assert json.loads(call("inspect", alias).stdout)["cells"] == 9
+            call("convert", alias, renamed, "--force", ok=False)
+            assert renamed.read_bytes() == source.read_bytes()
+        else:
+            call("convert", renamed, alias)
+            assert json.loads(call("inspect", alias).stdout)["cells"] == 9
     print("CLI commands, Unicode paths, material precedence, and output-file handling passed")
 
 

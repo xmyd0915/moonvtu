@@ -8,7 +8,7 @@ let usage : String =
   #|  moonvtu --version
   #|
   #|inspect prints JSON; field prints CSV. Outputs use zlib compression by default.
-  #|extract uses the cell array material, falling back to attribute.
+  #|extract looks for material, attribute, then MaterialIDs. Use --field for another name.
 
 ///|
 fn field_info(field : @model.DataArray) -> Json {
@@ -68,9 +68,12 @@ fn print_field(
     ["cell_id"]
   }
   for c in 0..<field.components {
-    header.push(
-      csv_label(if field.components == 1 { name } else { "\{name}[\{c}]" }),
-    )
+    let column = match field.component_names.get(c) {
+      Some(label) => "\{name}[\{label}]"
+      None if field.components == 1 => name
+      _ => "\{name}[\{c}]"
+    }
+    header.push(csv_label(column))
   }
   println(header.join(","))
   for i in 0..<count {
@@ -154,6 +157,12 @@ fn run(args : Array[String]) -> Unit raise {
 ///|
 fn main {
   run(@env.args()[2:].to_owned()) catch {
+    Failure(message) =>
+      match message.split_once(" FAILED: ") {
+        Some((location, detail)) if location.contains(".mbt:") =>
+          command_error(detail.to_owned())
+        _ => command_error(message)
+      }
     e => command_error(e.to_string())
   }
 }
